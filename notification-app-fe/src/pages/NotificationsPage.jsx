@@ -1,54 +1,56 @@
 import { useState } from "react";
 import {
-  Alert,
-  Badge,
-  Box,
-  CircularProgress,
-  Divider,
-  Pagination,
-  Stack,
-  Typography,
+  Alert, Badge, Box, CircularProgress,
+  Divider, Grid, Pagination, Stack, Typography,
 } from "@mui/material";
 import NotificationsIcon from "@mui/icons-material/Notifications";
-
 import { NotificationCard } from "../components/NotificationCard";
 import { NotificationFilter } from "../components/NotificationFilter";
 import { useNotifications } from "../hooks/useNotifications";
+import { Log } from "../middleware/logger";
 
 export function NotificationsPage() {
-  const [filter, setFilter] = useState();
-  const [page, setPage] = useState("1");
+  const [filter, setFilter] = useState("All");
+  const [page, setPage] = useState(1);
+  const [viewed, setViewed] = useState(new Set());
 
-  const { notifications, totalPages, loading, error } = useNotifications();
+  const { notifications, totalPages, loading, error } = useNotifications(filter, page);
 
-  const unreadCount = 2;
+  const unreadCount = notifications.filter((n) => !viewed.has(n.ID)).length;
 
   const handleFilterChange = (newFilter) => {
-
+    setFilter(newFilter);
+    setPage(1);
+    Log("frontend", "info", "page", `Filter changed to: ${newFilter}`);
   };
 
   const handlePageChange = (_, newPage) => {
+    setPage(newPage);
+    Log("frontend", "info", "page", `Page changed to: ${newPage}`);
+  };
 
+  const handleView = (id) => {
+    setViewed((prev) => new Set(prev).add(id));
   };
 
   return (
-    <Box sx={{ maxWidth: 720, mx: "auto", px: 2, py: 4 }}>
+    <Box sx={{ maxWidth: 960, mx: "auto", px: 2, py: 4 }}>
       <Stack direction="row" alignItems="center" spacing={1.5} mb={3}>
         <Badge badgeContent={unreadCount} color="primary" max={99}>
           <NotificationsIcon sx={{ fontSize: 28 }} />
         </Badge>
         <Typography variant="h5" fontWeight={700}>
-          Notifications
+          All Notifications
         </Typography>
       </Stack>
 
       <Divider sx={{ mb: 3 }} />
 
-      <Box sx={{ marginBottom: 3 }}>
+      <Box sx={{ mb: 3 }}>
         <NotificationFilter value={filter} onChange={handleFilterChange} />
       </Box>
 
-      {true && (
+      {loading && (
         <Box display="flex" justifyContent="center" py={6}>
           <CircularProgress />
         </Box>
@@ -58,16 +60,22 @@ export function NotificationsPage() {
         <Alert severity="error">Failed to load notifications: {error}</Alert>
       )}
 
-      {loading && !error && notifications.length == "0" && (
-        <Alert severity="info">Something message</Alert>
+      {!loading && !error && notifications.length === 0 && (
+        <Alert severity="info">No notifications found.</Alert>
       )}
 
-      {loading && !error && notifications.length > 0 && (
-        <Stack spacing={1.5}>
+      {!loading && !error && notifications.length > 0 && (
+        <Grid container spacing={2}>
           {notifications.map((n) => (
-            <></>
+            <Grid item xs={12} sm={6} md={4} key={n.ID}>
+              <NotificationCard
+                notification={n}
+                isViewed={viewed.has(n.ID)}
+                onView={handleView}
+              />
+            </Grid>
           ))}
-        </Stack>
+        </Grid>
       )}
 
       {!loading && (
